@@ -52,24 +52,11 @@ resource "aws_launch_template" "host" {
     }
   }
 
-  block_device_mappings {
-    device_name = "/dev/sdf"
-    ebs {
-      volume_size = var.data_volume_gb
-      volume_type = "gp3"
-      encrypted   = true
-    }
-  }
-
   tag_specifications {
     resource_type = "instance"
     tags          = local.tags
   }
 
-  tag_specifications {
-    resource_type = "volume"
-    tags          = merge(local.tags, { backup = "true" })
-  }
 }
 
 resource "aws_instance" "host" {
@@ -82,4 +69,41 @@ resource "aws_instance" "host" {
   }
 
   tags = local.tags
+}
+
+data "aws_subnet" "this" {
+  id = var.subnet_id
+}
+
+# /sasdata: permanent data. Backed up (backup=true). Kept apart from the OS so a rebuild keeps it.
+resource "aws_ebs_volume" "data" {
+  availability_zone = data.aws_subnet.this.availability_zone
+  size              = var.data_volume_gb
+  type              = "gp3"
+  encrypted         = true
+  tags              = merge(local.tags, { Name = "${var.name}-sasdata", backup = "true" })
+}
+
+# /saswork: SAS scratch space. It is rebuilt every session and is heavy on I/O, so it gets its
+# own volume with provisioned throughput and is left out of the backup plan.
+resource "aws_ebs_volume" "work" {
+  availability_zone = data.aws_subnet.this.availability_zone
+  size              = var.work_volume_gb
+  type              = "gp3"
+  throughput        = var.work_throughput_mibps
+  iops              = var.work_iops
+  encrypted         = true
+  tags              = merge(local.tags, { Name = "${var.name}-saswork", backup = "false" })
+}
+
+resource "aws_volume_attachment" "data" {
+  device_name = "/dev/sdf"
+  volume_id   = aws_ebs_volume.data.id
+  instance_id = aws_instance.host.id
+}
+
+resource "aws_volume_attachment" "work" {
+  device_name = "/dev/sdg"
+  volume_id   = aws_ebs_volume.work.id
+  instance_id = aws_instance.host.id
 }

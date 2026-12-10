@@ -44,10 +44,43 @@ resource "aws_ssm_maintenance_window_target" "patch" {
   }
 }
 
+# SAS is stopped before patching and started after, in the order sas.servers uses.
+resource "aws_ssm_document" "sas_stop" {
+  name          = "${var.name}-sas-stop"
+  document_type = "Command"
+  tags          = var.tags
+
+  content = jsonencode({
+    schemaVersion = "2.2"
+    description   = "Stop SAS servers (metadata last) before patching."
+    mainSteps = [{
+      action = "aws:runShellScript"
+      name   = "stop"
+      inputs = { runCommand = ["sudo -u ${var.sas_user} ${var.sas_config_dir}/sas.servers stop"] }
+    }]
+  })
+}
+
+resource "aws_ssm_document" "sas_start" {
+  name          = "${var.name}-sas-start"
+  document_type = "Command"
+  tags          = var.tags
+
+  content = jsonencode({
+    schemaVersion = "2.2"
+    description   = "Start SAS servers (metadata first, web application server last)."
+    mainSteps = [{
+      action = "aws:runShellScript"
+      name   = "start"
+      inputs = { runCommand = ["sudo -u ${var.sas_user} ${var.sas_config_dir}/sas.servers start"] }
+    }]
+  })
+}
+
 resource "aws_ssm_maintenance_window_task" "patch" {
   window_id       = aws_ssm_maintenance_window.patch.id
   task_type       = "RUN_COMMAND"
-  task_arn        = "AWS-RunPatchBaseline"
+  task_arn        = "AWS-RunPatchBaselineWithHooks"
   priority        = 1
   max_concurrency = "1" # one host at a time
   max_errors      = "1" # stop after the first failure
@@ -62,6 +95,20 @@ resource "aws_ssm_maintenance_window_task" "patch" {
       parameter {
         name   = "Operation"
         values = ["Install"]
+      }
+      parameter {
+        name   = "PreInstallHookDocName"
+        values = [aws_ssm_document.sas_stop.name]
+      }
+      parameter {
+        name   = "PostInstallHookDocName"
+        values = [aws_ssm_document.sas_start.name]
+      }
+      # No automatic reboot. A reboot in the middle of a SAS session is a decision for the owner.
+      # Kernel updates arrive by rebuilding the AMI.
+      parameter {
+        name   = "RebootOption"
+        values = ["NoReboot"]
       }
     }
   }

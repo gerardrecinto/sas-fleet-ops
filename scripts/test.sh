@@ -22,9 +22,19 @@ docker run --rm -e PREFLIGHT_MODE=image -e ANSIBLE_CONFIG=/repo/ansible/ansible.
     echo "== preflight fails when a limit is too low =="
     if MIN_NOFILE=999999 /repo/scripts/sas-preflight.sh >/dev/null; then echo "FAIL: expected a failure"; exit 1; fi
     echo "failed as expected"
-    /repo/scripts/parity.sh dump > /tmp/state
-    cat /tmp/state > /dev/stderr
-  ' 2> "$tmp/ansible.state" | cat
+    echo "== sas-health: three listeners up, then one stopped =="
+    for p in 18561 18581 18591; do python3 -m http.server "$p" --bind 127.0.0.1 >/dev/null 2>&1 & echo $! > /tmp/pid.$p; done
+    sleep 1
+    SAS_SERVICES="metadata:18561 spawner:18581 workspace:18591" /repo/scripts/sas-health.sh
+    kill "$(cat /tmp/pid.18561)" 2>/dev/null; sleep 1
+    if SAS_SERVICES="metadata:18561 spawner:18581 workspace:18591" /repo/scripts/sas-health.sh; then echo "FAIL: expected a failure"; exit 1; fi
+    if /repo/scripts/sas-health.sh 2>/dev/null; then echo "FAIL: expected exit 2"; exit 1; else [ $? = 2 ] || { echo "FAIL: wrong exit code"; exit 1; }; fi
+    kill "$(cat /tmp/pid.18581)" "$(cat /tmp/pid.18591)"
+    echo "@@STATE"
+    /repo/scripts/parity.sh dump
+  ' > "$tmp/ansible.out"
+sed '/^@@STATE$/,$d' "$tmp/ansible.out"
+sed '1,/^@@STATE$/d' "$tmp/ansible.out" > "$tmp/ansible.state"
 echo "== puppet: apply twice =="
 docker build -q -f tests/Dockerfile.puppet -t sas-fleet-puppet . >/dev/null
 docker run --rm --entrypoint bash sas-fleet-puppet -c '

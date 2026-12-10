@@ -12,8 +12,9 @@ Not affiliated with SAS Institute. No SAS software is in this repo. It automates
 |---|---|
 | Standardize server builds | `ansible/roles/sas_host_prep`: sas user and group, directories, limits, kernel settings |
 | Automate image creation | `packer/golden-ami.pkr.hcl`: RHEL 9 base, runs the same Ansible role, then the preflight |
-| Automate patching | `terraform/modules/recovery`: SSM patch baseline for security updates, weekly window, one host at a time, stops on the first failure |
-| Repeatability and recoverability | Daily AWS Backup of the data volume, `docs/RECOVERY.md`, `scripts/sas-preflight.sh` as the gate before an install |
+| Automate patching | `terraform/modules/recovery`: SSM patch baseline for security updates, weekly window, one host at a time, stops on the first failure. Pre and post hooks run `sas.servers stop` and `sas.servers start`; no automatic reboot |
+| SAS service health | `scripts/sas-health.sh`: checks the server tiers in start order (metadata first, web tier last) and names the first one that is down |
+| Repeatability and recoverability | `/sasdata` and `/saswork` on separate volumes, daily AWS Backup of the data volume only (scratch is `backup=false`), `docs/RECOVERY.md`, `scripts/sas-preflight.sh` as the gate before an install |
 | Terraform and IaC | `terraform/modules/sas_host` (launch template, IMDSv2, encrypted volumes, SSM role, no SSH), `terraform/live/rd` |
 | Cloud governance | Required tags (owner, cost_center, environment, patch_group) enforced by variable validation, so a host without them fails at plan |
 | Self-service platform | Add `requests/<name>.json`, or run the `request-server` workflow, which opens the PR. The plan runs on the PR |
@@ -29,7 +30,7 @@ Needs Docker.
 scripts/test.sh
 ```
 
-It builds a Rocky Linux 9 container, applies the Ansible role twice and fails if the second run changes anything, runs the preflight (passing and failing cases), applies the Puppet module twice, then diffs what the two tools produced.
+It builds a Rocky Linux 9 container, applies the Ansible role twice and fails if the second run changes anything, runs the preflight and the SAS health check (passing and failing cases, with real listeners), applies the Puppet module twice, then diffs what the two tools produced.
 
 ```bash
 cd terraform/live/rd && terraform init -backend=false && terraform validate
@@ -55,6 +56,7 @@ One JSON file per host: owner, cost_center, environment, patch_group, and option
 - The Packer build was not run, only the syntax check locally. The full `packer validate` runs in CI.
 - Package names, limits and kernel values in `defaults/main.yml` are my defaults. Check them against the requirements for the SAS release you install. SAS itself is licensed, so no install was tested.
 - The Rocky container stands in for RHEL 9. The kernel settings are written but not applied there.
+- The patch hooks call `sas.servers` as documented, but never ran against a live SAS deployment. Health-check ports are inputs; use the ones from your configuration directory.
 - The restore steps in `docs/RECOVERY.md` come from the AWS docs and have not been drilled.
 
 MIT license.

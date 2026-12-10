@@ -3,91 +3,266 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sas-fleet-ops: server automation for SAS on AWS</title>
-<meta name="description" content="Golden image, host prep, patching, backups and self-service server requests for Linux hosts on AWS that run SAS. Terraform, Packer, Ansible, Puppet, GitHub Actions.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5fff'/%3E%3Cpath d='M8 21h16M8 16h16M8 11h16' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>sas-fleet-ops: SAS hosts on AWS, built the same way every time</title>
+<meta name="description" content="Golden image, SAS-aware patching, backups and pull-request server requests for Linux hosts on AWS that run SAS. Terraform, Packer, Ansible, Puppet, GitHub Actions.">
+<meta property="og:title" content="sas-fleet-ops">
+<meta property="og:description" content="SAS hosts on AWS, built the same way every time. Patch with the right start and stop order, rebuild instead of repair.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e14'/%3E%3Cpath d='M7 22h4V10H7zM14 22h4V6h-4zM21 22h4V14h-4z' fill='%2345d0ff'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#fff; --fg:#14171f; --muted:#5a6272; --line:#e3e6ec; --accent:#0b5fff; --card:#f6f8fb; --ok:#0a7a3d; --warn:#9a5b00; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --fg:#e8ebf1; --muted:#9aa3b2; --line:#252b36; --accent:#6ea0ff; --card:#151a22; --ok:#4cc38a; --warn:#e0a24a; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
-  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.01em; }
-  h2 { font-size: 1.2rem; margin: 44px 0 12px; }
-  p, li { color: var(--fg); }
-  .lede { font-size: 1.1rem; color: var(--muted); margin: 0 0 20px; }
-  a { color: var(--accent); }
-  .row { display:flex; gap:10px; flex-wrap:wrap; margin: 18px 0 0; }
-  .btn { display:inline-block; padding:8px 14px; border:1px solid var(--line); border-radius:8px; text-decoration:none; font-weight:600; background:var(--card); }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .tags span { display:inline-block; font-size:.78rem; padding:2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); margin:0 6px 6px 0; }
-  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow:auto; font-size:.88rem; line-height:1.5; }
-  code { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.9em; }
-  table { width:100%; border-collapse:collapse; font-size:.95rem; }
-  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
-  .flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:12px 0; }
-  .step { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:.92rem; }
-  .step b { display:block; margin-bottom:2px; }
-  .step small { color:var(--muted); }
-  .ok li::marker { color:var(--ok); } .no li::marker { color:var(--warn); }
-  footer { margin-top:56px; color:var(--muted); font-size:.88rem; }
+  :root { --bg:#0a0e14; --panel:#111823; --panel2:#0e141d; --line:#1f2a3a; --fg:#e6edf6; --muted:#93a1b5; --cyan:#45d0ff; --green:#3ddc97; --amber:#ffb454; --red:#ff6b6b; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  a { color:var(--cyan); }
+  .wrap { max-width:1020px; margin:0 auto; padding:0 22px; }
+  nav { position:sticky; top:0; z-index:5; background:rgba(10,14,20,.85); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; gap:18px; align-items:center; height:52px; font-size:.92rem; }
+  nav b { margin-right:auto; letter-spacing:.01em; }
+  nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--fg); }
+  .hero { padding:70px 0 30px; }
+  h1 { font-size:clamp(2.2rem,6vw,3.8rem); line-height:1.05; letter-spacing:-.02em; margin:0 0 16px; max-width:15ch; }
+  h1 em { font-style:normal; color:var(--cyan); }
+  .lede { font-size:1.15rem; color:var(--muted); max-width:60ch; margin:0 0 24px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { padding:10px 16px; border-radius:9px; border:1px solid var(--line); background:var(--panel); color:var(--fg); text-decoration:none; font-weight:600; }
+  .btn.p { background:var(--cyan); color:#04202b; border-color:var(--cyan); }
+  section { padding:54px 0 6px; }
+  h2 { font-size:clamp(1.5rem,3.4vw,2.1rem); line-height:1.15; letter-spacing:-.01em; margin:0 0 10px; max-width:24ch; }
+  .sub { color:var(--muted); max-width:66ch; margin:0 0 22px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .grid .card h3 { margin:0 0 6px; font-size:1.02rem; }
+  .grid .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .tag { display:inline-block; font:600 .7rem/1 ui-monospace,Menlo,monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--cyan); margin-bottom:8px; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  code { font-size:.88em; color:#cfe9f5; }
+
+  /* tier scene */
+  .scene { background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line); border-radius:16px; padding:22px 18px 14px; overflow:hidden; }
+  .scene svg { width:100%; height:auto; display:block; }
+  .tier rect { fill:#0d1520; stroke:var(--line); stroke-width:1.5; }
+  .tier text { fill:var(--muted); font:600 12px system-ui,sans-serif; }
+  .tier .dot { fill:#2a3648; }
+  .tier { animation:none; }
+  .flowline { stroke:var(--line); stroke-width:2; fill:none; }
+  .pulse { fill:var(--cyan); opacity:0; }
+  @keyframes tierOn { 0%,4% { stroke:var(--line); } 10%,70% { stroke:var(--green); } 86%,100% { stroke:var(--line); } }
+  @keyframes dotOn  { 0%,4% { fill:#2a3648; } 10%,70% { fill:var(--green); } 86%,100% { fill:#2a3648; } }
+  @keyframes move   { 0% { opacity:0; transform:translateX(0); } 6% { opacity:1; } 94% { opacity:1; } 100% { opacity:0; transform:translateX(var(--dx)); } }
+  .t1 rect { animation:tierOn 12s infinite; } .t1 .dot { animation:dotOn 12s infinite; }
+  .t2 rect { animation:tierOn 12s infinite 1.2s; } .t2 .dot { animation:dotOn 12s infinite 1.2s; }
+  .t3 rect { animation:tierOn 12s infinite 2.4s; } .t3 .dot { animation:dotOn 12s infinite 2.4s; }
+  .t4 rect { animation:tierOn 12s infinite 3.6s; } .t4 .dot { animation:dotOn 12s infinite 3.6s; }
+  .t5 rect { animation:tierOn 12s infinite 4.8s; } .t5 .dot { animation:dotOn 12s infinite 4.8s; }
+  .scene .cap { display:flex; justify-content:space-between; color:var(--muted); font-size:.85rem; margin-top:6px; }
+
+  /* simulator */
+  .sim { display:grid; gap:16px; grid-template-columns:1.1fr 1fr; }
+  @media (max-width:760px) { .sim { grid-template-columns:1fr; } }
+  .chips { display:flex; flex-direction:column; gap:8px; }
+  .chip { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel2); transition:border-color .3s, background .3s; }
+  .chip i { width:10px; height:10px; border-radius:50%; background:var(--red); transition:background .3s, box-shadow .3s; flex:none; }
+  .chip.up { border-color:#1d5b44; } .chip.up i { background:var(--green); box-shadow:0 0 10px var(--green); }
+  .chip.wait i { background:var(--amber); box-shadow:0 0 10px var(--amber); }
+  .chip span { font-weight:600; } .chip small { color:var(--muted); margin-left:auto; }
+  .ctl { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  button { font:inherit; font-weight:600; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--fg); cursor:pointer; }
+  button:hover { border-color:var(--cyan); } button:disabled { opacity:.5; cursor:default; }
+  pre.term { margin:0; background:#070a0f; border:1px solid var(--line); border-radius:12px; padding:14px 16px; font-size:.82rem; line-height:1.55; overflow:auto; min-height:230px; color:#c9d6e6; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .dim { color:var(--muted); } .warn { color:var(--amber); }
+
+  /* patch timeline */
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; counter-reset:s; }
+  .step { position:relative; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel2); font-size:.9rem; color:var(--muted); overflow:hidden; }
+  .step b { display:block; color:var(--fg); margin-bottom:2px; }
+  .step::before { counter-increment:s; content:counter(s); position:absolute; right:10px; top:6px; font:700 1.6rem/1 system-ui; color:#1b2636; }
+  .step::after { content:""; position:absolute; left:0; bottom:0; height:3px; width:0; background:var(--cyan); animation:fill 10s infinite; }
+  .step:nth-child(1)::after { animation-delay:0s; } .step:nth-child(2)::after { animation-delay:1.6s; }
+  .step:nth-child(3)::after { animation-delay:3.2s; } .step:nth-child(4)::after { animation-delay:4.8s; } .step:nth-child(5)::after { animation-delay:6.4s; }
+  @keyframes fill { 0% { width:0; opacity:1; } 14% { width:100%; opacity:1; } 80% { width:100%; opacity:1; } 92%,100% { width:100%; opacity:0; } }
+
+  table { width:100%; border-collapse:collapse; font-size:.94rem; }
+  th,td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; }
+  details { border:1px solid var(--line); border-radius:12px; padding:12px 16px; background:var(--panel); margin-bottom:10px; }
+  summary { cursor:pointer; font-weight:600; } details p { color:var(--muted); margin:10px 0 2px; }
+  .two { display:grid; gap:14px; grid-template-columns:1fr 1fr; } @media (max-width:760px) { .two { grid-template-columns:1fr; } }
+  .two ul { margin:0; padding-left:1.1em; color:var(--muted); } .two li { margin:6px 0; }
+  .two h3 { margin:0 0 8px; } .g h3 { color:var(--green); } .a h3 { color:var(--amber); }
+  footer { margin:70px 0 50px; color:var(--muted); font-size:.88rem; border-top:1px solid var(--line); padding-top:18px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+    .tier rect { stroke:var(--green); } .tier .dot { fill:var(--green); } .step::after { width:100%; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>sas-fleet-ops</h1>
-  <p class="lede">Server-level automation for Linux hosts on AWS that run SAS. Build the image once, prepare every host the same way, patch on a schedule, back up the data, and let a team ask for a server with a pull request.</p>
-  <div class="tags"><span>Terraform</span><span>Packer</span><span>Ansible</span><span>Puppet</span><span>GitHub Actions</span><span>AWS SSM</span><span>AWS Backup</span><span>RHEL 9</span></div>
-  <div class="row">
-    <a class="btn primary" href="https://github.com/gerardrecinto/sas-fleet-ops">View the repo</a>
-    <a class="btn" href="https://github.com/gerardrecinto/sas-fleet-ops/blob/main/docs/RECOVERY.md">Recovery runbook</a>
-  </div>
+<nav><div class="wrap"><b>sas-fleet-ops</b><a href="#order">Start order</a><a href="#patch">Patching</a><a href="#decisions">Decisions</a><a href="#map">Requirements</a><a href="#real">What is real</a><a href="https://github.com/gerardrecinto/sas-fleet-ops">GitHub</a></div></nav>
 
-  <h2>How a host gets built</h2>
-  <div class="flow">
-    <div class="step"><b>1. Request</b><small>A JSON file in <code>requests/</code>, or the request-server workflow opens the PR.</small></div>
-    <div class="step"><b>2. Plan</b><small>Required tags are checked. The plan is on the PR.</small></div>
-    <div class="step"><b>3. Image</b><small>Packer builds the golden AMI by running the Ansible role.</small></div>
-    <div class="step"><b>4. Launch</b><small>IMDSv2, encrypted volumes, SSM role, no SSH.</small></div>
-    <div class="step"><b>5. Gate</b><small>The preflight must pass before a SAS install.</small></div>
-    <div class="step"><b>6. Keep</b><small>Weekly patch window, daily backup of the data volume.</small></div>
-  </div>
+<header class="hero"><div class="wrap">
+  <h1>SAS hosts, built <em>the same way</em> every time.</h1>
+  <p class="lede">Server-level automation for Linux hosts on AWS that run SAS. One image, one host-prep role, patching that stops and starts SAS in the right order, and backups that skip the scratch disk. Ask for a server with a pull request.</p>
+  <div class="btns"><a class="btn p" href="#order">See the start order</a><a class="btn" href="https://github.com/gerardrecinto/sas-fleet-ops">View the repo</a><a class="btn" href="https://github.com/gerardrecinto/sas-fleet-ops/blob/main/docs/RECOVERY.md">Recovery runbook</a></div>
 
-  <h2>What each requirement maps to</h2>
+  <div class="scene" style="margin-top:34px" role="img" aria-label="Five SAS server tiers turning on in start order, from metadata server to web application server">
+    <svg viewBox="0 0 960 150">
+      <path class="flowline" d="M70 62H890"/>
+      <circle class="pulse" cx="70" cy="62" r="5" style="--dx:820px; animation:move 6s infinite linear;"/>
+      <g class="tier t1"><rect x="10" y="26" width="168" height="72" rx="12"/><circle class="dot" cx="32" cy="48" r="6"/><text x="46" y="52">Metadata Server</text><text x="28" y="82" style="font-weight:400">starts first</text></g>
+      <g class="tier t2"><rect x="200" y="26" width="168" height="72" rx="12"/><circle class="dot" cx="222" cy="48" r="6"/><text x="236" y="52">Object Spawner</text><text x="218" y="82" style="font-weight:400">needs metadata</text></g>
+      <g class="tier t3"><rect x="390" y="26" width="168" height="72" rx="12"/><circle class="dot" cx="412" cy="48" r="6"/><text x="426" y="52">OLAP Server</text><text x="408" y="82" style="font-weight:400">needs metadata</text></g>
+      <g class="tier t4"><rect x="580" y="26" width="168" height="72" rx="12"/><circle class="dot" cx="602" cy="48" r="6"/><text x="616" y="52">Remote Services</text><text x="598" y="82" style="font-weight:400">before the web tier</text></g>
+      <g class="tier t5"><rect x="770" y="26" width="180" height="72" rx="12"/><circle class="dot" cx="792" cy="48" r="6"/><text x="806" y="52">Web Application Server</text><text x="788" y="82" style="font-weight:400">starts last</text></g>
+    </svg>
+    <div class="cap"><span>sas.servers start: left to right</span><span>sas.servers stop: right to left, metadata last</span></div>
+  </div>
+</div></header>
+
+<section id="order"><div class="wrap">
+  <h2>Break the metadata server. Watch what follows.</h2>
+  <p class="sub">SAS servers depend on each other. Stopping the metadata server takes down the servers that rely on it, so when a host looks sick the first service down is usually the cause. <code>scripts/sas-health.sh</code> checks the tiers in start order and names that first one. This panel simulates its output.</p>
+  <div class="card sim">
+    <div>
+      <div class="chips" id="chips"></div>
+      <div class="ctl">
+        <button id="bStart">Start all</button>
+        <button id="bMeta">Stop metadata</button>
+        <button id="bRemote">Stop remote services</button>
+      </div>
+    </div>
+    <pre class="term" id="term" aria-live="polite"></pre>
+  </div>
+</div></section>
+
+<section id="patch"><div class="wrap">
+  <h2>Patch the OS without surprising SAS.</h2>
+  <p class="sub">A weekly Systems Manager window patches one host at a time and stops after the first failure. A pre-install hook runs <code>sas.servers stop</code>. A post-install hook runs <code>sas.servers start</code>. Reboot is off, so nobody loses a running SAS session to a kernel update. Kernel updates arrive by rebuilding the image.</p>
+  <div class="steps">
+    <div class="step"><b>Stop SAS</b>pre-install hook, reverse order, metadata last</div>
+    <div class="step"><b>Patch</b>security updates, critical and important, approved after 2 days</div>
+    <div class="step"><b>Start SAS</b>post-install hook, metadata first, web tier last</div>
+    <div class="step"><b>Health check</b><code>sas-health.sh</code> names the first tier that is down</div>
+    <div class="step"><b>Next host</b>max concurrency 1, max errors 1</div>
+  </div>
+</div></section>
+
+<section id="decisions"><div class="wrap">
+  <h2>Where SAS changes the design.</h2>
+  <p class="sub">Generic Linux automation would miss these. Each one is a choice with a cost.</p>
+  <div class="grid">
+    <div class="card"><div class="tag">Storage</div><h3>/sasdata and /saswork are different disks</h3><p>Data is permanent and backed up daily. Work is scratch that SAS rebuilds each session and hits hard, so it gets its own gp3 volume with provisioned throughput and <code>backup=false</code>. Cost: a second volume per host to size and watch.</p></div>
+    <div class="card"><div class="tag">Image</div><h3>The image carries prerequisites, not a SAS deployment</h3><p>The AMI has the sas user, directories, limits and kernel settings. The install replays a recorded Deployment Wizard response file at launch, so one image serves many hosts. Cost: a longer first boot than a fully baked image.</p></div>
+    <div class="card"><div class="tag">Secrets</div><h3>Response files stay out of git</h3><p>A recorded response file can hold passwords, and SAS documents that it protects them with a weak, fixed-key scheme. Treat the file as a secret and keep it in a secrets store.</p></div>
+    <div class="card"><div class="tag">Patching</div><h3>Stop and start in SAS order, no auto reboot</h3><p>The hooks use the same ordering <code>sas.servers</code> does. Cost: kernel fixes wait for the next image rebuild instead of landing in the window.</p></div>
+    <div class="card"><div class="tag">Recovery</div><h3>Rebuild the OS, keep the data volume</h3><p>A broken host is replaced from the AMI and the data volume is reattached. Cost: you need a restore drill, which this repo documents but has not run.</p></div>
+    <div class="card"><div class="tag">Governance</div><h3>No tags, no server</h3><p>Owner, cost center, environment and patch group are required. A request without them fails at plan, before anything is created.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Ask for a server with a pull request.</h2>
+  <p class="sub">Add <code>requests/&lt;name&gt;.json</code>, or run the request-server workflow and it opens the PR. The plan is on the PR, a reviewer reads it, and merge builds the host.</p>
+  <div class="two">
+    <pre class="term" style="min-height:0">{
+  "owner": "platform-team",
+  "cost_center": "rd-0000",
+  "environment": "dev",
+  "patch_group": "rd-dev",
+  "instance_type": "m6i.2xlarge",
+  "data_volume_gb": 500
+}</pre>
+    <pre class="term" style="min-height:0"><span class="dim">scripts/test.sh checks, in Docker:</span>
+<span class="ok">ok</span>    ansible second run: changed=0
+<span class="ok">ok</span>    preflight passes, and fails when it should
+<span class="ok">ok</span>    sas-health names metadata when it is down
+<span class="ok">ok</span>    puppet second run: exit 0
+<span class="ok">ok</span>    ansible and puppet host state identical</pre>
+  </div>
+</div></section>
+
+<section id="map"><div class="wrap">
+  <h2>Requirement to code.</h2>
+  <div class="card" style="padding:6px 8px">
   <table>
     <tr><th>Need</th><th>Where</th></tr>
     <tr><td>Standardize server builds</td><td><code>ansible/roles/sas_host_prep</code>: sas user, directories, limits, kernel settings</td></tr>
     <tr><td>Automate image creation</td><td><code>packer/golden-ami.pkr.hcl</code> runs the same role, then the preflight</td></tr>
-    <tr><td>Automate patching</td><td>SSM patch baseline for security updates, weekly window, one host at a time, stop on first failure</td></tr>
-    <tr><td>Repeatability and recoverability</td><td>Daily AWS Backup of <code>/sasdata</code>, rebuild from the AMI, runbook</td></tr>
-    <tr><td>Terraform and IaC</td><td>Two modules and a live stack that builds hosts from <code>requests/*.json</code></td></tr>
-    <tr><td>Cloud governance</td><td>Owner, cost center, environment and patch group are required. A host without them fails at plan.</td></tr>
-    <tr><td>Self-service platform design</td><td>Ask for a server with a pull request. A reviewer reads the plan.</td></tr>
+    <tr><td>Automate patching</td><td>SSM baseline, weekly window, SAS stop and start hooks, one host at a time</td></tr>
+    <tr><td>Repeatability and recoverability</td><td>Separate data volume, daily AWS Backup, rebuild from the AMI, <code>docs/RECOVERY.md</code></td></tr>
+    <tr><td>Terraform and IaC</td><td>Two modules and a live stack built from <code>requests/*.json</code></td></tr>
+    <tr><td>Cloud governance</td><td>Required tags enforced at plan, IMDSv2, encrypted volumes, no SSH</td></tr>
+    <tr><td>Self-service platform design</td><td>Pull-request requests, plan on the PR</td></tr>
     <tr><td>GitHub Actions, CI/CD</td><td>fmt, validate, lint, host-prep test, plan, Pages</td></tr>
-    <tr><td>Configuration management, Puppet</td><td>The same host state in Ansible and Puppet, diffed by a script</td></tr>
-  </table>
+    <tr><td>Configuration management, Puppet</td><td>Same host state in Ansible and Puppet, diffed by <code>scripts/parity.sh</code></td></tr>
+  </table></div>
+</div></section>
 
-  <h2>Try it</h2>
-<pre><code>git clone https://github.com/gerardrecinto/sas-fleet-ops
-cd sas-fleet-ops
-scripts/test.sh</code></pre>
-  <p>Needs Docker. It applies the Ansible role to a Rocky Linux 9 container twice, checks the second run changes nothing, runs the preflight, does the same with Puppet, and compares the result.</p>
+<section><div class="wrap">
+  <h2>Questions.</h2>
+  <details><summary>Does this install SAS?</summary><p>No. SAS is licensed software and none is in the repo. It prepares the host, gates the install with a preflight, patches around it, and checks the server tiers afterward.</p></details>
+  <details><summary>Why Ansible and Puppet?</summary><p>The role is the build. The Puppet module is the same state in a second tool, and a script diffs the two. It shows the state is defined by the host, not by one tool, and it covers teams that run Puppet.</p></details>
+  <details><summary>Is this for SAS Viya?</summary><p>It targets server-level SAS on Linux hosts. Current Viya runs on Kubernetes and has its own deployment tooling, which this repo does not replace.</p></details>
+  <details><summary>Why not repair a broken host?</summary><p>Hand repairs drift. Rebuilding from the image with the data volume reattached gives the same result each time and leaves a record in git.</p></details>
+</div></section>
 
-  <h2>What ran, and what did not</h2>
-  <ul class="ok">
-    <li>The Ansible role converges, and the second run reports <code>changed=0</code>.</li>
-    <li>The Puppet module applies cleanly twice, and its host state matches the Ansible state.</li>
-    <li>The preflight passes on the built host and fails when a limit is too low.</li>
-    <li><code>terraform validate</code> passes for both modules and the live stack. <code>shellcheck</code> is clean.</li>
-  </ul>
-  <ul class="no">
-    <li>Nothing was applied to a real AWS account. No patch window, backup or restore has run.</li>
-    <li>The Packer build was not run. SAS is licensed software, so no SAS install was tested.</li>
-    <li>Package names and kernel values are my defaults. Check them against the requirements for your SAS release.</li>
-  </ul>
+<section id="real"><div class="wrap">
+  <h2>What is real today.</h2>
+  <div class="two">
+    <div class="card g"><h3>Ran</h3><ul>
+      <li>Ansible converges on Rocky Linux 9, and the second run changes nothing.</li>
+      <li>Puppet applies twice with no changes, and its host state matches Ansible.</li>
+      <li>The preflight and the health check pass and fail when they should, with real listeners.</li>
+      <li>Terraform validates both modules and the live stack. Packer validates in CI.</li>
+    </ul></div>
+    <div class="card a"><h3>Not run</h3><ul>
+      <li>Nothing was applied to a real AWS account. No patch window, hook, backup or restore has run.</li>
+      <li>No SAS install was tested. Ports, package names and limits are inputs, so use your release's values.</li>
+      <li>The hook documents call <code>sas.servers</code> as documented, but not against a live deployment.</li>
+      <li>The restore runbook has not been drilled.</li>
+    </ul></div>
+  </div>
+</div></section>
 
-  <footer>Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. MIT license. Not affiliated with SAS Institute.</footer>
-</main>
+<div class="wrap"><footer>Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. MIT license. Not affiliated with SAS Institute.</footer></div>
+
+<script>
+(function () {
+  var names = ['Metadata Server', 'Object Spawner', 'OLAP Server', 'Remote Services', 'Web Application Server'];
+  var short = ['metadata', 'spawner', 'olap', 'remote', 'web'];
+  var state = [false, false, false, false, false];
+  var chips = document.getElementById('chips'), term = document.getElementById('term');
+  var busy = false, reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var delay = reduce ? 0 : 450;
+  names.forEach(function (n, i) {
+    var d = document.createElement('div'); d.className = 'chip';
+    d.innerHTML = '<i></i><span>' + n + '</span><small>' + (i === 0 ? 'first' : i === 4 ? 'last' : 'after metadata') + '</small>';
+    chips.appendChild(d);
+  });
+  function paint() {
+    Array.prototype.forEach.call(chips.children, function (c, i) { c.className = 'chip' + (state[i] ? ' up' : ''); });
+  }
+  function report(note) {
+    var out = '<span class="dim">$ scripts/sas-health.sh</span>\n', first = '';
+    short.forEach(function (s, i) {
+      if (state[i]) out += '<span class="ok">up   </span>  ' + pad(s) + '\n';
+      else { out += '<span class="bad">DOWN </span>  ' + pad(s) + '\n'; if (!first) first = s; }
+    });
+    if (first) out += '<span class="warn">First service down: ' + first + '. Start it before anything listed after it.</span>\n';
+    else out += '<span class="ok">All tiers up.</span>\n';
+    term.innerHTML = (note ? '<span class="dim">' + note + '</span>\n' : '') + out;
+  }
+  function pad(s) { return (s + '            ').slice(0, 12); }
+  function step(list, value, i, done) {
+    if (i >= list.length) { busy = false; toggle(); return done && done(); }
+    state[list[i]] = value; paint(); report(); setTimeout(function () { step(list, value, i + 1, done); }, delay);
+  }
+  function toggle() { ['bStart', 'bMeta', 'bRemote'].forEach(function (id) { document.getElementById(id).disabled = busy; }); }
+  function run(list, value, note) { if (busy) return; busy = true; toggle(); report(note); setTimeout(function () { step(list, value, 0); }, delay); }
+  document.getElementById('bStart').onclick = function () { run([0, 1, 2, 3, 4].filter(function (i) { return !state[i]; }), true, 'sas.servers start (metadata first, web tier last)'); };
+  document.getElementById('bMeta').onclick = function () { run([4, 3, 2, 1, 0].filter(function (i) { return state[i]; }), false, 'metadata stopped: dependent servers stop with it'); };
+  document.getElementById('bRemote').onclick = function () { run([4, 3].filter(function (i) { return state[i]; }), false, 'remote services stopped: the web tier depends on it'); };
+  paint(); report('Press Start all.');
+})();
+</script>
 </body>
 </html>
