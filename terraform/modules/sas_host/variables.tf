@@ -32,6 +32,23 @@ variable "data_volume_gb" {
   default     = 500
 }
 
+variable "work_volume_gb" {
+  description = "Volume for /saswork (scratch). Not backed up."
+  type        = number
+  default     = 200
+}
+
+variable "work_throughput_mibps" {
+  description = "gp3 throughput for /saswork. Raise it if SAS jobs wait on disk."
+  type        = number
+  default     = 500
+}
+
+variable "work_iops" {
+  type    = number
+  default = 6000
+}
+
 variable "tags" {
   description = "Governance tags. owner, cost_center, environment and patch_group are required."
   type        = map(string)

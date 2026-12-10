@@ -34,3 +34,14 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "sas_config_dir" {
+  description = "SAS configuration directory that holds sas.servers, for example /opt/sas/config/Lev1."
+  type        = string
+  default     = "/opt/sas/config/Lev1"
+}
+
+variable "sas_user" {
+  type    = string
+  default = "sas"
+}
