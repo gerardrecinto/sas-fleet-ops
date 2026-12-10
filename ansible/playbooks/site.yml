@@ -1,0 +1,7 @@
+---
+# Same playbook for a running host and for the Packer build.
+- name: Prepare a host for SAS
+  hosts: all
+  become: true
+  roles:
+    - sas_host_prep

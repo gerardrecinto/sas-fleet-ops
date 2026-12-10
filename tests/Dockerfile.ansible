@@ -1,0 +1,5 @@
+FROM rockylinux:9
+RUN dnf -y install ansible-core procps-ng && dnf clean all
+WORKDIR /repo
+COPY ansible ansible
+COPY scripts scripts

@@ -1,0 +1,8 @@
+{
+  "owner": "platform-team",
+  "cost_center": "rd-0000",
+  "environment": "dev",
+  "patch_group": "rd-dev",
+  "instance_type": "m6i.2xlarge",
+  "data_volume_gb": 500
+}

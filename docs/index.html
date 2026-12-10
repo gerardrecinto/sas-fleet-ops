@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sas-fleet-ops: server automation for SAS on AWS</title>
+<meta name="description" content="Golden image, host prep, patching, backups and self-service server requests for Linux hosts on AWS that run SAS. Terraform, Packer, Ansible, Puppet, GitHub Actions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5fff'/%3E%3Cpath d='M8 21h16M8 16h16M8 11h16' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#fff; --fg:#14171f; --muted:#5a6272; --line:#e3e6ec; --accent:#0b5fff; --card:#f6f8fb; --ok:#0a7a3d; --warn:#9a5b00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --fg:#e8ebf1; --muted:#9aa3b2; --line:#252b36; --accent:#6ea0ff; --card:#151a22; --ok:#4cc38a; --warn:#e0a24a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.2rem; margin: 44px 0 12px; }
+  p, li { color: var(--fg); }
+  .lede { font-size: 1.1rem; color: var(--muted); margin: 0 0 20px; }
+  a { color: var(--accent); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin: 18px 0 0; }
+  .btn { display:inline-block; padding:8px 14px; border:1px solid var(--line); border-radius:8px; text-decoration:none; font-weight:600; background:var(--card); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .tags span { display:inline-block; font-size:.78rem; padding:2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); margin:0 6px 6px 0; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow:auto; font-size:.88rem; line-height:1.5; }
+  code { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.9em; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
+  .flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:12px 0; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:.92rem; }
+  .step b { display:block; margin-bottom:2px; }
+  .step small { color:var(--muted); }
+  .ok li::marker { color:var(--ok); } .no li::marker { color:var(--warn); }
+  footer { margin-top:56px; color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>sas-fleet-ops</h1>
+  <p class="lede">Server-level automation for Linux hosts on AWS that run SAS. Build the image once, prepare every host the same way, patch on a schedule, back up the data, and let a team ask for a server with a pull request.</p>
+  <div class="tags"><span>Terraform</span><span>Packer</span><span>Ansible</span><span>Puppet</span><span>GitHub Actions</span><span>AWS SSM</span><span>AWS Backup</span><span>RHEL 9</span></div>
+  <div class="row">
+    <a class="btn primary" href="https://github.com/gerardrecinto/sas-fleet-ops">View the repo</a>
+    <a class="btn" href="https://github.com/gerardrecinto/sas-fleet-ops/blob/main/docs/RECOVERY.md">Recovery runbook</a>
+  </div>
+
+  <h2>How a host gets built</h2>
+  <div class="flow">
+    <div class="step"><b>1. Request</b><small>A JSON file in <code>requests/</code>, or the request-server workflow opens the PR.</small></div>
+    <div class="step"><b>2. Plan</b><small>Required tags are checked. The plan is on the PR.</small></div>
+    <div class="step"><b>3. Image</b><small>Packer builds the golden AMI by running the Ansible role.</small></div>
+    <div class="step"><b>4. Launch</b><small>IMDSv2, encrypted volumes, SSM role, no SSH.</small></div>
+    <div class="step"><b>5. Gate</b><small>The preflight must pass before a SAS install.</small></div>
+    <div class="step"><b>6. Keep</b><small>Weekly patch window, daily backup of the data volume.</small></div>
+  </div>
+
+  <h2>What each requirement maps to</h2>
+  <table>
+    <tr><th>Need</th><th>Where</th></tr>
+    <tr><td>Standardize server builds</td><td><code>ansible/roles/sas_host_prep</code>: sas user, directories, limits, kernel settings</td></tr>
+    <tr><td>Automate image creation</td><td><code>packer/golden-ami.pkr.hcl</code> runs the same role, then the preflight</td></tr>
+    <tr><td>Automate patching</td><td>SSM patch baseline for security updates, weekly window, one host at a time, stop on first failure</td></tr>
+    <tr><td>Repeatability and recoverability</td><td>Daily AWS Backup of <code>/sasdata</code>, rebuild from the AMI, runbook</td></tr>
+    <tr><td>Terraform and IaC</td><td>Two modules and a live stack that builds hosts from <code>requests/*.json</code></td></tr>
+    <tr><td>Cloud governance</td><td>Owner, cost center, environment and patch group are required. A host without them fails at plan.</td></tr>
+    <tr><td>Self-service platform design</td><td>Ask for a server with a pull request. A reviewer reads the plan.</td></tr>
+    <tr><td>GitHub Actions, CI/CD</td><td>fmt, validate, lint, host-prep test, plan, Pages</td></tr>
+    <tr><td>Configuration management, Puppet</td><td>The same host state in Ansible and Puppet, diffed by a script</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+<pre><code>git clone https://github.com/gerardrecinto/sas-fleet-ops
+cd sas-fleet-ops
+scripts/test.sh</code></pre>
+  <p>Needs Docker. It applies the Ansible role to a Rocky Linux 9 container twice, checks the second run changes nothing, runs the preflight, does the same with Puppet, and compares the result.</p>
+
+  <h2>What ran, and what did not</h2>
+  <ul class="ok">
+    <li>The Ansible role converges, and the second run reports <code>changed=0</code>.</li>
+    <li>The Puppet module applies cleanly twice, and its host state matches the Ansible state.</li>
+    <li>The preflight passes on the built host and fails when a limit is too low.</li>
+    <li><code>terraform validate</code> passes for both modules and the live stack. <code>shellcheck</code> is clean.</li>
+  </ul>
+  <ul class="no">
+    <li>Nothing was applied to a real AWS account. No patch window, backup or restore has run.</li>
+    <li>The Packer build was not run. SAS is licensed software, so no SAS install was tested.</li>
+    <li>Package names and kernel values are my defaults. Check them against the requirements for your SAS release.</li>
+  </ul>
+
+  <footer>Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. MIT license. Not affiliated with SAS Institute.</footer>
+</main>
+</body>
+</html>

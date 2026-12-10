@@ -1,0 +1,30 @@
+name: plan
+# Runs the Terraform plan for the live/rd stack. Needs AWS_ROLE_ARN (a repository variable for an
+# OIDC role) plus AMI_ID, SUBNET_ID and SG_IDS. Without them the job is skipped, not failed.
+on:
+  pull_request:
+    paths: ["requests/**", "terraform/**"]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  plan:
+    if: ${{ vars.AWS_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-west-2
+      - uses: hashicorp/setup-terraform@v3
+      - working-directory: terraform/live/rd
+        env:
+          TF_VAR_ami_id: ${{ vars.AMI_ID }}
+          TF_VAR_subnet_id: ${{ vars.SUBNET_ID }}
+          TF_VAR_security_group_ids: ${{ vars.SG_IDS }}
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -no-color

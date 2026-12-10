@@ -1,0 +1,57 @@
+---
+- name: Install packages
+  ansible.builtin.dnf:
+    name: "{{ sas_packages }}"
+    state: present
+  tags: [packages]
+
+- name: Create the sas group
+  ansible.builtin.group:
+    name: "{{ sas_group }}"
+    gid: "{{ sas_gid }}"
+    state: present
+
+- name: Create the sas user
+  ansible.builtin.user:
+    name: "{{ sas_user }}"
+    uid: "{{ sas_uid }}"
+    group: "{{ sas_group }}"
+    home: "{{ sas_home }}"
+    create_home: false
+    shell: /bin/bash
+    state: present
+
+- name: Create install, data and work directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sas_user }}"
+    group: "{{ sas_group }}"
+    mode: "{{ sas_dir_mode }}"
+  loop:
+    - "{{ sas_home }}"
+    - "{{ sas_data_dir }}"
+    - "{{ sas_work_dir }}"
+
+- name: Set open-file and process limits for the sas user
+  ansible.builtin.template:
+    src: limits.conf.j2
+    dest: /etc/security/limits.d/90-sas.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Make sure the sysctl.d directory exists
+  ansible.builtin.file:
+    path: /etc/sysctl.d
+    state: directory
+    mode: "0755"
+
+- name: Set kernel parameters
+  ansible.builtin.template:
+    src: sysctl.conf.j2
+    dest: /etc/sysctl.d/90-sas.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload sysctl

@@ -1,0 +1,5 @@
+FROM puppet/puppet-agent:latest
+USER root
+WORKDIR /repo
+COPY puppet puppet
+COPY scripts scripts

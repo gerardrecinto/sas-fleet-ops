@@ -1,0 +1,71 @@
+name: request-server
+# Self-service: fill in the form, get a pull request with a requests/<name>.json file.
+# The plan job runs on that PR, so a reviewer reads the plan before anything is created.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Host name (lowercase letters, digits, dashes)
+        required: true
+      owner:
+        description: Team that owns it
+        required: true
+      cost_center:
+        required: true
+      environment:
+        description: dev, test or prod
+        required: true
+        default: dev
+      patch_group:
+        description: Patch window group, for example rd-dev
+        required: true
+      instance_type:
+        default: m6i.2xlarge
+      data_volume_gb:
+        default: "500"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the inputs
+        env:
+          NAME: ${{ inputs.name }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          VOLUME: ${{ inputs.data_volume_gb }}
+        run: |
+          [[ "$NAME" =~ ^[a-z0-9-]{3,40}$ ]] || { echo "bad name"; exit 1; }
+          [[ "$ENVIRONMENT" =~ ^(dev|test|prod)$ ]] || { echo "environment must be dev, test or prod"; exit 1; }
+          [[ "$VOLUME" =~ ^[0-9]+$ ]] || { echo "data_volume_gb must be a number"; exit 1; }
+          [ ! -e "requests/$NAME.json" ] || { echo "requests/$NAME.json already exists"; exit 1; }
+      - name: Write the request
+        env:
+          NAME: ${{ inputs.name }}
+          OWNER: ${{ inputs.owner }}
+          COST_CENTER: ${{ inputs.cost_center }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          PATCH_GROUP: ${{ inputs.patch_group }}
+          INSTANCE_TYPE: ${{ inputs.instance_type }}
+          VOLUME: ${{ inputs.data_volume_gb }}
+        run: |
+          jq -n --arg owner "$OWNER" --arg cc "$COST_CENTER" --arg env "$ENVIRONMENT" \
+            --arg pg "$PATCH_GROUP" --arg it "$INSTANCE_TYPE" --argjson vol "$VOLUME" \
+            '{owner:$owner, cost_center:$cc, environment:$env, patch_group:$pg, instance_type:$it, data_volume_gb:$vol}' \
+            > "requests/$NAME.json"
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.name }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -b "request/$NAME"
+          git add "requests/$NAME.json"
+          git commit -m "Request host $NAME"
+          git push origin "request/$NAME"
+          gh pr create --title "Request host $NAME" --body "Requested through the request-server workflow. Check the plan before merging." --base main

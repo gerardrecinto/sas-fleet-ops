@@ -1,0 +1,4 @@
+# Managed by Ansible (sas_host_prep)
+{% for key, value in sas_sysctl.items() %}
+{{ key }} = {{ value }}
+{% endfor %}

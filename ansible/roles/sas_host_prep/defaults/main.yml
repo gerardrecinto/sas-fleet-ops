@@ -1,0 +1,27 @@
+---
+# Host prep for a SAS install. Values here are the defaults I use; confirm them against the
+# system requirements for the SAS release you are installing before you build an image.
+sas_user: sas
+sas_group: sas
+sas_uid: 1100
+sas_gid: 1100
+sas_home: /opt/sas
+sas_data_dir: /sasdata
+sas_work_dir: /saswork
+sas_dir_mode: "0750"
+
+sas_nofile: 32768
+sas_nproc: 65536
+sas_sysctl:
+  vm.max_map_count: 1048576
+  kernel.shmmax: 68719476736
+  net.core.somaxconn: 1024
+
+sas_packages:
+  - chrony
+  - libXp
+  - numactl
+  - xorg-x11-xauth
+  - fontconfig
+  - tar
+  - unzip

@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive terraform
+      - name: validate live/rd (loads both modules)
+        working-directory: terraform/live/rd
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  packer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-packer@v3
+      - run: pip install ansible-core
+      - run: |
+          packer init packer/golden-ami.pkr.hcl
+          packer fmt -check packer
+          packer validate packer/golden-ami.pkr.hcl
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install yamllint && yamllint ansible .github
+      - run: shellcheck scripts/*.sh
+
+  host-prep:
+    name: host prep (ansible, puppet, parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/test.sh
